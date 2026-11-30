@@ -356,14 +356,14 @@ export function featuredGem() {
 
 /** Every URL and slug already known (any status), so the scanner never re-suggests a rejected tool. */
 export function knownIdentifiers() {
-  const rows = getDb().prepare('SELECT slug, website, repo, found_via FROM tools').all() as {
-    slug: string; website: string | null; repo: string | null; found_via: string | null;
+  const rows = getDb().prepare('SELECT slug, website, repo FROM tools').all() as {
+    slug: string; website: string | null; repo: string | null;
   }[];
   const urls = new Set<string>();
   const slugs = new Set<string>();
   for (const r of rows) {
     slugs.add(r.slug);
-    for (const u of [r.website, r.repo, r.found_via]) if (u) urls.add(normalizeUrl(u));
+    for (const u of [r.website, r.repo]) if (u) urls.add(normalizeUrl(u));
   }
   return { urls, slugs };
 }
