@@ -4,7 +4,9 @@ A site for finding developer tools: what's **new** and moving, and the **gems** 
 
 - **Public site:** home page, browse and search with tag filters, a page for each tool, and an RSS feed (`/feed.xml`).
 - **Admin** (`/admin`, password protected): add and edit tools, and review what the scanner suggests.
-- **Scanner:** a scheduled job that collects candidates from GitHub and Hacker News, asks an AI model to pick the best ones and draft cards, and saves them as *pending*. **Nothing is published until you approve it.**
+- **Find more tools:** a button in the admin that has OpenAI's Codex search the web for tools the site doesn't list yet, check each at its source and draft cards for the review queue. It uses a ChatGPT plan, not a paid API key.
+- **Scanner (optional):** a script you can run by hand that collects candidates from GitHub and Hacker News, asks an AI model (through a paid API key) to pick the best ones and draft cards, and saves them as *pending*.
+- **Nothing is published until you approve it.** Both feed the same review queue.
 
 Built with [Astro](https://astro.build) 5 (server-rendered) and SQLite (`node:sqlite`, built into Node 24). The scanner uses any OpenAI-compatible model API (OpenAI by default).
 
@@ -78,11 +80,7 @@ Coolify builds the image on the server from the [Dockerfile](Dockerfile). The se
 
    The database volume (`/app/data`) is declared in the compose file, so it survives deploys.
 4. Deploy. `/health` is the site's health check.
-5. **Scheduled task** (Coolify → your app → Scheduled Tasks), on the `signal-lab` container:
-   - Command: `node scripts/scan.ts`
-   - Frequency: `0 7 * * *` (daily) or `0 7 * * 1` (weekly)
-
-   Each run's result appears under **Scanner runs** in `/admin`, and its suggestions appear in the review queue.
+5. **Sign Codex in** once for the **Find more tools** button: see [One-time setup](#one-time-setup-sign-codex-in-on-the-server). Research only runs when you press the button; nothing is scheduled.
 
 ### Choosing the scanner's model
 
@@ -96,7 +94,43 @@ The scanner works with any OpenAI-compatible API:
 
 Check your provider's pricing page for current rates. At this volume, a small model should cost very little per run.
 
+## Find more tools (Codex)
+
+The **Find more tools** button on `/admin` runs [scripts/research.ts](scripts/research.ts) in the background. It gives OpenAI's [Codex CLI](https://developers.openai.com/codex/cli) the list of tools already on the site and asks it to find about 10 more with live web search. Codex looks in trending roundups, Show HN and "underrated tools" articles, checks each tool's own README and releases, and returns cards with full write-ups. The script validates the cards, skips anything already known (including rejected tools), and saves the rest as pending. A run usually takes 10 to 30 minutes. The dashboard shows its progress and refreshes itself, and the result appears under **Runs**.
+
+Codex signs in with your **ChatGPT account**, so each run counts against your plan's Codex usage limits and isn't billed per token. It's installed as a project dependency (`@openai/codex`), so it's already in the image.
+
+### One-time setup: sign Codex in on the server
+
+1. In ChatGPT, open **Settings → Security** and turn on **device code login** for Codex. Codex's sign-in on a machine without a browser needs it.
+2. Deploy, then open a terminal on the `signal-lab` container (Coolify → your app → **Terminal**, or `docker exec -it <container> sh`) and run:
+   ```sh
+   mkdir -p "$CODEX_HOME" && npx codex login --device-auth
+   ```
+   It prints a link and a code. Open the link on your own computer, sign in with your ChatGPT account and enter the code.
+3. Check it worked: `npx codex login status` should say you're logged in with ChatGPT.
+
+The login is stored in `/app/data/codex` on the data volume (`CODEX_HOME`), so it survives redeploys, and Codex refreshes it during use. Treat that folder like a password. If a run ever fails with "Codex is not signed in", repeat step 2.
+
+Don't sign Codex in with an API key, and don't set `OPENAI_API_KEY` or `CODEX_API_KEY` on the container: that would bill runs to the API. The script refuses to run if Codex is signed in with an API key, and it never passes the site's own environment variables to Codex.
+
+### Options
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `RESEARCH_TARGET` | 10 | How many tools to ask for (3–20) |
+| `RESEARCH_TIMEOUT_MIN` | 40 | Stop a run that takes longer than this |
+| `CODEX_MODEL` | Codex's default | Use a different model |
+
+From a terminal, `node scripts/research.ts --dry-run` prints the prompt without running anything, and `npm run research` starts a run by hand (it needs Codex signed in on that machine).
+
+### Safety
+
+Codex runs with a read-only sandbox and only web search. It reads untrusted web pages, so it gets no secrets: only `PATH`, `HOME` and `CODEX_HOME` are passed on. Nothing it returns is published. Cards go into the review queue like any other suggestion. Run logs are kept in `/app/data/runs/`.
+
 ## The scanner
+
+The scanner is the older way to find tools, and it's optional. It calls a model API directly, which is billed per use, and only runs if you start it by hand. It isn't scheduled.
 
 `node scripts/scan.ts` takes these steps:
 
@@ -120,5 +154,6 @@ src/lib/seed.ts       Starter catalogue
 src/lib/auth.ts       Admin password and signed session cookie
 src/middleware.ts     Admin guard, same-origin check on form posts, security headers
 src/pages/            Public pages, admin pages, /feed.xml, /health
+scripts/research.ts   "Find more tools": Codex web research run (started from /admin)
 scripts/scan.ts       Scanner (runs directly with Node's TypeScript support)
 ```

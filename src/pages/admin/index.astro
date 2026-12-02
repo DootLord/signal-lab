@@ -6,23 +6,42 @@ import PageHead from '../../components/PageHead.astro';
 import Empty from '../../components/Empty.astro';
 import { listByStatus, recentScans } from '../../lib/db.ts';
 import { formatDate, timeAgo } from '../../lib/format.ts';
-import { ChevronRight, CircleCheck, Inbox, LogOut, Pencil, Plus } from '../../components/icons.ts';
+import { researchLog, runningResearch } from '../../lib/research.ts';
+import { ChevronRight, CircleAlert, CircleCheck, Inbox, LogOut, Pencil, Plus, Search } from '../../components/icons.ts';
 
 const pending = listByStatus('pending');
 const published = listByStatus('published');
 const rejected = listByStatus('rejected');
 const scans = recentScans(8);
 const lastScan = scans[0];
+const running = runningResearch();
+const runLog = running ? researchLog(running.id) : [];
+const busy = Astro.url.searchParams.get('research') === 'busy';
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC' : '—');
+const minutes = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
 ---
 <Base title="Admin" nav="admin" crumbs={[{ label: 'Admin' }]}>
   <PageHead title="Dashboard" description="Review what the scanner found and manage the catalogue.">
     <div class="btn-row">
-      <a class="btn primary" href="/admin/tools/new"><Plus size={16} /> Add a tool</a>
+      <form method="post" action="/admin/research">
+        <button class="btn primary" disabled={!!running} title="Ask Codex to search the web for tools the site doesn't list yet"><Search size={15} /> {running ? 'Searching…' : 'Find more tools'}</button>
+      </form>
+      <a class="btn" href="/admin/tools/new"><Plus size={16} /> Add a tool</a>
       <a class="btn" href="/admin/import"><Inbox size={15} /> Import</a>
       <form method="post" action="/admin/logout"><button class="btn"><LogOut size={15} /> Sign out</button></form>
     </div>
   </PageHead>
+
+  {busy && !running && (
+    <div class="alert info" role="status"><CircleAlert size={16} /><span>A search was already running. Its results are in the review queue below.</span></div>
+  )}
+  {running && (
+    <section class="panel panel-body research-run" aria-live="polite">
+      <p><b>Codex is searching for new tools.</b> Started {minutes(running.started_at)} min ago; a run usually takes 10 to 30 minutes. New suggestions will appear in the review queue, and this page refreshes itself.</p>
+      {runLog.length > 0 && <pre class="run-log">{runLog.join('\n')}</pre>}
+    </section>
+    <script is:inline>setTimeout(() => location.replace('/admin'), 20000);</script>
+  )}
 
   <div class="stat-tiles">
     <div class={`stat-tile ${pending.length ? 'highlight' : ''}`}><div><b>{pending.length}</b><span>waiting for review</span></div></div>
@@ -34,7 +53,7 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB',
   <section class="section" style="margin-top:0">
     <div class="section-head"><div><h2>Review queue</h2><p>Scanner suggestions. Nothing appears on the site until you publish it.</p></div></div>
     {pending.length === 0 ? (
-      <Empty title="You’re all caught up" text="New suggestions will appear here after the scanner runs." />
+      <Empty title="You’re all caught up" text="Use “Find more tools” to have Codex search the web for new suggestions." />
     ) : (
       <div class="queue">
         {pending.map((t) => (
@@ -63,17 +82,17 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB',
   </section>
 
   <section class="section">
-    <div class="section-head"><div><h2>Scanner runs</h2><p>Runs as a Coolify scheduled task (<code>node scripts/scan.ts</code>).</p></div></div>
+    <div class="section-head"><div><h2>Runs</h2><p><b>Codex</b> runs come from “Find more tools”; <b>scanner</b> runs from <code>node scripts/scan.ts</code>, if you run it by hand.</p></div></div>
     {scans.length === 0 ? (
-      <Empty title="The scanner hasn’t run yet" text="See the README for setting it up as a Coolify scheduled task." />
+      <Empty title="Nothing has run yet" text="Press “Find more tools” to start a search." />
     ) : (
       <div class="panel table-wrap">
         <table class="table">
-          <thead><tr><th>Started</th><th>Candidates</th><th>Suggested</th><th>Result</th></tr></thead>
+          <thead><tr><th>Started</th><th>Source</th><th>Found</th><th>Suggested</th><th>Result</th></tr></thead>
           <tbody>
             {scans.map((s) => (
               <tr>
-                <td>{fmt(s.started_at)}</td><td>{s.candidates}</td><td>{s.suggested}</td>
+                <td>{fmt(s.started_at)}</td><td>{s.source === 'codex' ? 'Codex' : 'Scanner'}</td><td>{s.candidates}</td><td>{s.suggested}</td>
                 <td>{s.error ? <span class="status-dot err" style="color:var(--danger)">{s.error}</span> : s.finished_at ? <span class="status-dot">Completed</span> : <span class="status-dot warn">Running or interrupted</span>}</td>
               </tr>
             ))}

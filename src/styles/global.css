@@ -520,6 +520,9 @@ a.tag:hover { color: var(--ink); text-decoration: underline; text-underline-offs
 .queue-item h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .queue-item .q-tagline { color: var(--ink-2); margin: 4px 0 8px; }
 .queue-item .why { font-size: 0.86rem; color: var(--muted); padding: 8px 12px; background: var(--surface-2); border-radius: var(--radius); margin-bottom: 12px; }
+.research-run { margin-bottom: 24px; border-left: 3px solid var(--signal); }
+.research-run p { margin: 0; }
+.run-log { margin: 12px 0 0; padding: 10px 12px; max-height: 260px; overflow: auto; background: var(--surface-2); border-radius: var(--radius); font-size: 0.78rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--ink-2); }
 .table-wrap { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .table th { text-align: left; font-size: 0.82rem; font-weight: 600; color: var(--muted); padding: 10px 16px; background: var(--surface-2); border-bottom: 1px solid var(--line); }

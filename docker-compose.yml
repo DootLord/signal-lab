@@ -16,6 +16,10 @@ services:
       SCAN_LLM_MODEL: ${SCAN_LLM_MODEL:-}
       SCAN_BATCH_SIZE: ${SCAN_BATCH_SIZE:-}
       SCAN_MAX_SUGGESTIONS: ${SCAN_MAX_SUGGESTIONS:-}
+      # "Find more tools" button: Codex CLI signed in with a ChatGPT plan (see README).
+      CODEX_MODEL: ${CODEX_MODEL:-}
+      RESEARCH_TARGET: ${RESEARCH_TARGET:-}
+      RESEARCH_TIMEOUT_MIN: ${RESEARCH_TIMEOUT_MIN:-}
     volumes:
       - signal-lab-data:/app/data
 

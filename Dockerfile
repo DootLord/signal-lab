@@ -11,7 +11,10 @@ COPY . .
 RUN npm run build
 
 FROM node:24-bookworm-slim
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATABASE_PATH=/app/data/signal-lab.sqlite
+# CODEX_HOME keeps the Codex CLI's ChatGPT login on the data volume, so it survives redeploys.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATABASE_PATH=/app/data/signal-lab.sqlite CODEX_HOME=/app/data/codex
+# The Codex CLI (installed by npm ci from package.json) is a native binary that needs system CA certificates.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev && npm cache clean --force

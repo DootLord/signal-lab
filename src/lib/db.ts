@@ -118,6 +118,8 @@ const migrations = [
      PRIMARY KEY (tool_id, voter)
    );
    CREATE INDEX votes_tool_ip ON votes(tool_id, ip_hash);`,
+  // 'scanner' (scripts/scan.ts) or 'codex' (scripts/research.ts, the "Find more tools" button).
+  `ALTER TABLE scan_runs ADD COLUMN source TEXT NOT NULL DEFAULT 'scanner';`,
 ];
 
 /**
@@ -368,8 +370,33 @@ export function knownIdentifiers() {
   return { urls, slugs };
 }
 
-export function startScan() {
-  return Number(getDb().prepare('INSERT INTO scan_runs (started_at) VALUES (?)').run(now()).lastInsertRowid);
+export type ScanSource = 'scanner' | 'codex';
+
+export type ScanRun = {
+  id: number; source: ScanSource; started_at: string; finished_at: string | null;
+  candidates: number; suggested: number; error: string | null;
+};
+
+export function startScan(source: ScanSource = 'scanner') {
+  return Number(getDb().prepare('INSERT INTO scan_runs (started_at, source) VALUES (?, ?)').run(now(), source).lastInsertRowid);
+}
+
+export function getScan(id: number) {
+  return getDb().prepare('SELECT * FROM scan_runs WHERE id = ?').get(id) as ScanRun | undefined;
+}
+
+/** The newest unfinished run of this source that started within the last `withinMinutes`, if any. */
+export function activeScan(source: ScanSource, withinMinutes: number) {
+  const since = new Date(Date.now() - withinMinutes * 60_000).toISOString();
+  return getDb().prepare('SELECT * FROM scan_runs WHERE source = ? AND finished_at IS NULL AND started_at > ? ORDER BY id DESC LIMIT 1')
+    .get(source, since) as ScanRun | undefined;
+}
+
+/** Name and links of every tool in any status, so a research run knows what to skip. */
+export function catalogueLinks() {
+  return getDb().prepare('SELECT name, status, website, repo FROM tools ORDER BY lower(name)').all() as {
+    name: string; status: Status; website: string | null; repo: string | null;
+  }[];
 }
 
 export function finishScan(id: number, candidates: number, suggested: number, error: string | null = null) {
@@ -378,9 +405,7 @@ export function finishScan(id: number, candidates: number, suggested: number, er
 }
 
 export function recentScans(limit = 10) {
-  return getDb().prepare('SELECT * FROM scan_runs ORDER BY id DESC LIMIT ?').all(limit) as {
-    id: number; started_at: string; finished_at: string | null; candidates: number; suggested: number; error: string | null;
-  }[];
+  return getDb().prepare('SELECT * FROM scan_runs ORDER BY id DESC LIMIT ?').all(limit) as ScanRun[];
 }
 
 /** Slugs of every published tool, for linking alternatives that are also in the catalogue. */

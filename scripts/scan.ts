@@ -2,7 +2,7 @@
 // for the best ones, and saves them as *pending* for review in /admin. Nothing is
 // published automatically.
 //
-//   node scripts/scan.ts            (Coolify scheduled task, e.g. daily)
+//   node scripts/scan.ts            (by hand; optional, since the "Find more tools" button covers this)
 //   node scripts/scan.ts --dry-run  (list candidates only; no model call, nothing saved)
 //   node scripts/scan.ts --export candidates.json  (save candidates + README excerpts for a manual
 //                                                   review; paste the resulting cards into /admin/import)
