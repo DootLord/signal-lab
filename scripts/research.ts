@@ -154,10 +154,10 @@ async function main() {
   try {
     const status = await runCodex(['login', 'status'], null, 60_000, true);
     if (status.code !== 0) {
-      throw new Error('Codex is not signed in. On the server, run: codex login --device-auth (see the README, "Find more tools").');
+      throw new Error('Codex is not signed in. On the server, run: npm run codex -- login --device-auth (see the README, "Find more tools").');
     }
     if (/api key/i.test(status.output)) {
-      throw new Error('Codex is signed in with an API key, which is billed per use. Run "codex logout", then "codex login --device-auth" with your ChatGPT account.');
+      throw new Error('Codex is signed in with an API key, which is billed per use. Run "npm run codex -- logout", then "npm run codex -- login --device-auth" with your ChatGPT account.');
     }
     log(status.output.trim().split('\n').pop() ?? 'Codex is signed in.');
 

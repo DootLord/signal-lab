@@ -13,7 +13,8 @@
     "start": "node ./dist/server/entry.mjs",
     "check": "astro check",
     "scan": "node scripts/scan.ts",
-    "research": "node scripts/research.ts"
+    "research": "node scripts/research.ts",
+    "codex": "node node_modules/@openai/codex/bin/codex.js"
   },
   "dependencies": {
     "@astrojs/node": "^9.5.5",

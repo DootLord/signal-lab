@@ -105,10 +105,12 @@ Codex signs in with your **ChatGPT account**, so each run counts against your pl
 1. In ChatGPT, open **Settings → Security** and turn on **device code login** for Codex. Codex's sign-in on a machine without a browser needs it.
 2. Deploy, then open a terminal on the `signal-lab` container (Coolify → your app → **Terminal**, or `docker exec -it <container> sh`) and run:
    ```sh
-   mkdir -p "$CODEX_HOME" && npx codex login --device-auth
+   npm run codex -- login --device-auth
    ```
    It prints a link and a code. Open the link on your own computer, sign in with your ChatGPT account and enter the code.
-3. Check it worked: `npx codex login status` should say you're logged in with ChatGPT.
+3. Check it worked: `npm run codex -- login status` should say you're logged in with ChatGPT.
+
+Use `npm run codex -- …` rather than `npx codex`: if npx can't find the project's copy, it downloads an unrelated old npm package that's also called `codex`.
 
 The login is stored in `/app/data/codex` on the data volume (`CODEX_HOME`), so it survives redeploys, and Codex refreshes it during use. Treat that folder like a password. If a run ever fails with "Codex is not signed in", repeat step 2.
 

@@ -28,4 +28,5 @@ RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD node -e "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "dist/server/entry.mjs"]
+# Creates Codex's login folder on the data volume (an existing volume doesn't pick up new folders from the image).
+CMD ["sh", "-c", "mkdir -p \"$CODEX_HOME\" && exec node dist/server/entry.mjs"]
